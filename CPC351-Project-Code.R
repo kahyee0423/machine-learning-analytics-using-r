@@ -49,7 +49,7 @@ df <- distinct(df)
 
 # Remove ID columns that do not contribute to analysis
 df_clean <- df %>%
-  select(-Customer_ID, -Transaction_ID)
+  select(-Customer_ID, -Transaction_ID, -Product_ID)
 
 # Preview cleaned data
 head(df_clean, 5)
@@ -131,7 +131,7 @@ if ("Last_Purchase_Days_Ago" %in% colnames(df_clean)) {
   
   # Create Send_Promotions column based on last purchase activity
   df_clean <- df_clean %>%
-    mutate(Send_Promotions = ifelse(Last_Purchase_Days_Ago > 180, 1, 0))
+    mutate(Send_Promotions = ifelse(Last_Purchase_Days_Ago > 180, "Yes", "No"))
   
 } else {
   stop("Column 'Last_Purchase_Days_Ago' not found in the dataset.")
@@ -153,14 +153,14 @@ head(df_clean[, c("Last_Purchase_Days_Ago", "Send_Promotions")])
 set.seed(123)
 
 # Training set (70%)
-trainIndex <- createDataPartition(df_clean$Customer_Satisfaction_Rating,
+trainIndex <- createDataPartition(df_clean$Send_Promotions,
                                   p = 0.7, list = FALSE)
 
 train_data <- df_clean[trainIndex, ]
 temp_data  <- df_clean[-trainIndex, ]
 
 # Validation (20%) and Test (10%)
-validIndex <- createDataPartition(temp_data$Customer_Satisfaction_Rating,
+validIndex <- createDataPartition(temp_data$Send_Promotions,
                                   p = 2/3, list = FALSE)
 
 validation_data <- temp_data[validIndex, ]
@@ -197,6 +197,62 @@ validation_data[num_cols] <- mapply(normalize, validation_data[num_cols],
 test_data[num_cols] <- mapply(normalize, test_data[num_cols],
                               mins, maxs, SIMPLIFY = FALSE) %>% as.data.frame()
 
+# ============================================================
+# 12. Built Model
+# ============================================================
 
+# Set up cross-validation
+cross_validation <- trainControl(
+  method = "cv",
+  number = 5,
+  classProbs = TRUE,
+  summaryFunction = twoClassSummary
+)
 
+set.seed(123)
 
+# Train the logistic regression model
+model <- train(
+  Send_Promotions ~ .,
+  data = train_data,
+  method = "glmnet",
+  family = "binomial",
+  metric = "ROC",
+  trControl = cross_validation,
+  tuneLength = 10
+)
+
+# Display optimal hyperparameters
+model$bestTune
+
+# Validation predictions
+validation_pred <- predict(model, validation_data)
+
+# Confusion matrix for validation data
+validation_confusion_matrix <- table(Actual = validation_data$Send_Promotions, Predicted = validation_pred)
+print(validation_confusion_matrix)
+
+# Calculate test accuracy
+accuracy <- sum(diag(validation_confusion_matrix)) / sum(validation_confusion_matrix)
+cat("Accuracy: ", round(accuracy, 4), "\n")
+
+# Test predictions
+test_pred <- predict(model, test_data)
+
+# Confusion matrix for test data
+test_confusion_matrix <- table(Actual = test_data$Send_Promotions, Predicted = test_pred)
+print(test_confusion_matrix)
+
+# Convert table to matrix for calculation
+cm <- as.matrix(test_confusion_matrix)
+
+# Calculate test accuracy, precision, recall, and F1-score
+accuracy  <- sum(diag(cm)) / sum(cm)
+precision <- cm["Yes","Yes"] / sum(cm[,"Yes"])
+recall <- cm["Yes","Yes"] / sum(cm["Yes",])
+f1_score  <- 2 * precision * recall / (precision + recall)
+
+cat("Accuracy: ", round(accuracy, 4), "\n")
+cat("Precision:", round(precision, 4), "\n")
+cat("Recall:   ", round(recall, 4), "\n")
+cat("F1-score: ", round(f1_score, 4), "\n")
