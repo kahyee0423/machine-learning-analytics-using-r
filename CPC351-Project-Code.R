@@ -132,6 +132,9 @@ if ("Last_Purchase_Days_Ago" %in% colnames(df_clean)) {
   # Create Send_Promotions column based on last purchase activity
   df_clean <- df_clean %>%
     mutate(Send_Promotions = ifelse(Last_Purchase_Days_Ago > 180, "Yes", "No"))
+
+  # prevents data leakage prob
+  df_clean <- df_clean %>% select(-Last_Purchase_Days_Ago)
   
 } else {
   stop("Column 'Last_Purchase_Days_Ago' not found in the dataset.")
