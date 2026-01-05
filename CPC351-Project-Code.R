@@ -214,22 +214,23 @@ cross_validation <- trainControl(
 
 set.seed(123)
 
-# Train the logistic regression model
-model <- train(
-  Send_Promotions ~ .,
+# Train the SVM model
+svm_model <- train(
+  Send_Promotions ~ Age +
+    Gender +
+    Income +
+    Location +
+    Total_Spent +
+    Customer_Satisfaction_Rating,
   data = train_data,
-  method = "glmnet",
-  family = "binomial",
-  metric = "ROC",
+  method = "svmRadial",
   trControl = cross_validation,
-  tuneLength = 10
+  metric = "ROC",
+  preProcess = c("center", "scale")
 )
 
-# Display optimal hyperparameters
-model$bestTune
-
 # Validation predictions
-validation_pred <- predict(model, validation_data)
+validation_pred <- predict(svm_model, validation_data)
 
 # Confusion matrix for validation data
 validation_confusion_matrix <- table(Actual = validation_data$Send_Promotions, Predicted = validation_pred)
@@ -240,7 +241,7 @@ accuracy <- sum(diag(validation_confusion_matrix)) / sum(validation_confusion_ma
 cat("Accuracy: ", round(accuracy, 4), "\n")
 
 # Test predictions
-test_pred <- predict(model, test_data)
+test_pred <- predict(svm_model, test_data)
 
 # Confusion matrix for test data
 test_confusion_matrix <- table(Actual = test_data$Send_Promotions, Predicted = test_pred)
