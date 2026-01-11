@@ -29,7 +29,10 @@ cat("Cleaned Rows:", nrow(df), "\n")
 
 # Remove irrelevant columns for analysis (IDs, Names)
 df_clean <- df %>%
-  select(-Student_ID, -Name, -Gender, -Course_ID)
+  select(-Student_ID, -Name, -Gender, -Course_ID, 
+         -Progress_Percentage, 
+         -Project_Grade,       
+         -Enrollment_Date)     
 
 # Convert Target Variable to Factor (Critical for Classification later)
 df_clean$Completed <- as.factor(df_clean$Completed)
@@ -178,3 +181,23 @@ cat(sprintf("\nAccuracy: %.4f\nPrecision: %.4f\nRecall: %.4f\nF1 Score: %.4f\n",
 # Variable Importance
 cat("\nVariable Importance:\n")
 print(tree_model_final$variable.importance)
+
+importance_df <- data.frame(
+  Feature = names(tree_model_final$variable.importance),
+  Importance = as.numeric(tree_model_final$variable.importance)
+)
+
+ggplot(importance_df, aes(x = reorder(Feature, Importance), y = Importance)) +
+  geom_bar(stat = "identity", fill = "steelblue", color = "black", alpha = 0.8) +
+  coord_flip() +  # Flip coordinates for easier reading
+  theme_minimal() +
+  labs(
+    title = "Decision Tree Variable Importance",
+    subtitle = "Relative contribution of features to the prediction model",
+    x = "Feature",
+    y = "Importance Score"
+  ) +
+  theme(
+    plot.title = element_text(face = "bold", size = 14),
+    axis.text.y = element_text(size = 10)
+  )
